@@ -3,7 +3,7 @@
 iPhone/iPad audio visualizer built on the ProjectM engine. Work follows GitHub Spec Kit:
 the governing documents are `.specify/memory/constitution.md` and
 `specs/001-ios-projectm-visualizer/` (spec, plan, research, data-model, contracts, quickstart,
-tasks). `README.md` is background guidance; the constitution and spec win when they differ.
+tasks). `docs/design-guide.md` (formerly the README) is background guidance; the constitution and spec win when they differ.
 
 ## Rules that are easy to break
 
