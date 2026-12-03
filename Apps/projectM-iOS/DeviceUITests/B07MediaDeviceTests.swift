@@ -790,6 +790,13 @@ final class B07MediaDeviceTests: B07Case {
     /// by a uniform 1.2 % brightness step (no edge moved) while the spectrum played; the photo's framing is what is
     /// measured. The slides are seeded (`-uitestSeedPhoto kenBurnsSlides`: two patterned pictures, Time 5 s) instead
     /// of picked in Files (MED-006 covers the pick).
+    ///
+    /// QA-011 r29/r30 (D3 2026-11-28 twice, D1 2026-12-03), a test bug: the movement starts when Ken Burns is switched
+    /// on, and since closing Settings restarts the 5 s auto-hide (d965d639) the "0 s" picture came about 5.4 s into the
+    /// 10 s ease-in-and-out zoom. The zoom ended between the 2 s and 4 s pictures, so the readings flattened
+    /// (D1 [0.180, 0.140, 0.143, 0.143]). The test now sets a duration of about 30 s after switching it on (a new
+    /// movement restarts from its start framing, ImageLayerSource), takes the 2-8 s pictures early in that movement and
+    /// waits past the duration actually set before checking the hold.
     func testMED007KenBurns() {
         let task = "MED-007-T16"
         let quiet: [String: Any] = ["settings.performanceOverlay": false]
@@ -797,6 +804,17 @@ final class B07MediaDeviceTests: B07Case {
                music: false)
         kenBurnsOn()
         XCTAssertEqual(text("kenBurnsSummary"), "Zoom in, 10 s", "\(task): the default movement")
+        let duration = sliderRow("kenBurnsDurationSlider")
+        XCTAssertTrue(revealRow(duration), "\(task): the duration slider")
+        dragRow(duration, from: 8.0 / 58, to: 28.0 / 58)   // 2…60 s: 10 s → about 30 s
+        var seconds = 0.0
+        _ = wait(5) {
+            let summary = self.text("kenBurnsSummary")
+            seconds = Double(summary.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()) ?? 0
+            return summary.hasPrefix("Zoom in, ") && seconds >= 20
+        }
+        XCTAssertTrue((20...40).contains(seconds), "\(task): the duration set to about 30 s: \(text("kenBurnsSummary"))")
+        let restarted = Date()
         closeSettingsPanel()
         hideControlsForShot()
         let first = screen(task, "zoom 0 s").1
@@ -805,7 +823,7 @@ final class B07MediaDeviceTests: B07Case {
             pause(2)
             fromStart.append(stillChange(first, screen(task, "zoom \(2 * k) s").1))
         }
-        pause(4)   // past 10 s
+        pause(max(0, max(seconds, 20) + 2 - Date().timeIntervalSince(restarted)))   // past the movement's end
         let held1 = screen(task, "held a").1
         pause(2)
         let held2 = screen(task, "held b").1
