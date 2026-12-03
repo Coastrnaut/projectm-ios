@@ -109,11 +109,11 @@ final class B02ShowsDeviceTests: DeviceAcceptanceCase {
     }
 
     /// VIS-001-T36: the visual draws (non-black over 2 %) and moves over three pairs (largest change over 0.002).
-    private func assertDrawsAndMovesSampled(_ label: String) {
+    private func assertDrawsAndMovesSampled(_ label: String, pairs: Int = 3, gap: Double = 3) {
         let task = "VIS-001-T36"
         let (first, _) = screen(task, label)
         XCTAssertGreaterThan(first.nonBlack, 0.02, "\(task) \(label): the visual draws")
-        assertMovingSampled(task, label)
+        assertMovingSampled(task, label, pairs: pairs, gap: gap)
     }
 
     /// VIS-001-T36: rotate, background/return, Reduce flashing; overlay frame rate; no crash, no fallback.
@@ -132,7 +132,12 @@ final class B02ShowsDeviceTests: DeviceAcceptanceCase {
         pause(2)
         assertStillCircular("landscape")
         assertFrameRate(task, "landscape")
-        assertDrawsAndMovesSampled("landscape")
+        // QA-011 r28-r30 (D1 2026-11-27 to 12-03): the landscape step lands about 44 s into the 60 s music fixture, in
+        // its 40-50 s breakdown (no drums or hi-hats, make_music_fixture.py), so the treble half of the ring was dark and
+        // only the pads moved: D1 read 0.0013-0.0019 in three runs (the iPads 0.005-0.010; portrait, in the chorus,
+        // 0.023-0.027). The screenshots showed a centred ring with its treble bars unlit, not a rendering fault. Four
+        // pairs 4 s apart (about 25 s) reach the loud ending whatever the exact start.
+        assertDrawsAndMovesSampled("landscape", pairs: 4, gap: 4)
         XCUIDevice.shared.orientation = .portrait
         pause(2)
 

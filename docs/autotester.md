@@ -939,6 +939,22 @@ xcrun devicectl device install app --device <id> Build/device-acceptance/Build/P
 
 ### Making the tests measure the right thing
 
+- **Know where in the music fixture a step lands (QA-011 VIS-001-T36, D1, 2026-12-03).** The landscape motion check
+  read 0.0013-0.0019 on D1 in three runs, and its screenshots showed only half the circular spectrum. That looked like
+  a rotation bug, but the ring was centred and only its treble bars were unlit: the step starts about 44 s into the
+  60 s fixture, inside its 40-50 s breakdown (no drums or hi-hats, `make_music_fixture.py`). Before calling a motion
+  failure an app defect, work out the track time of each picture from the launch time. A check that may land in a
+  quiet section samples across it: four pairs 4 s apart (about 25 s) reach the loud ending.
+- **A timed movement starts when it is switched on, not when the picture is taken (QA-011 MED-007-T16, 2026-12-03).**
+  Closing Settings restarts the 5 s controls auto-hide (d965d639), so the Ken Burns "0 s" picture came 5.4 s into a
+  10 s ease-in-and-out zoom, and the 4-8 s readings were flat because the zoom had already ended. The test now sets a
+  30 s duration after switching it on (a new movement restarts from its start framing) and waits past the duration
+  it actually set. Time any movement from the edit that starts it.
+- **iOS 27's bottom search bar covers the last rows (QA-011 PRE-014-T25, D1, 2026-12-03).** The preset browser's
+  bottom search bar and its scroll-edge area cover the last 126 pt of an iPhone screen. "My Presets" (y 740-792)
+  counted as listed and hittable, yet three taps at its centre never opened it. `openNode` now drags the list until
+  the row clears the bottom 140 pt. "Hittable" does not mean a tap reaches the row under a bar.
+
 - **A low frame rate: read the overlay's own lines first (QA-011 D3, 2026-11-24).** D3's camera checks read a steady
   52 fps for two days; the result bundle's screenshot of the performance overlay already said why: "gpu 9.42/12.76"
   and "frames device: presented 669, late 665, skipped 112". Skipped refreshes at a GPU time well under 16.7 ms mean

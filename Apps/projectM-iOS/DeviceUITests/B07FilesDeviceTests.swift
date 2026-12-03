@@ -56,6 +56,17 @@ final class B07FilesDeviceTests: B07Case {
         let node = app.buttons["node:\(id)"].firstMatch
         _ = wait(3) { node.exists }   // a push or pop animation still running
         XCTAssertTrue(scrollTo(node), "node:\(id) is listed")
+        // QA-011 r29/r30 (D1, iOS 27, 2026-12-03): the browser's bottom search bar and its scroll-edge area cover the
+        // last 126 pt of the screen, and "My Presets" (y 740-792 on an iPhone 15) counted as listed and hittable while
+        // three taps at its centre (y 766) landed on that area and never opened it. Drag the list up until the row clears
+        // the bottom 140 pt.
+        let windowBottom = app.windows.firstMatch.frame.maxY
+        for _ in 0..<3 where node.exists && node.frame.maxY > windowBottom - 140 {
+            let list = app.collectionViews.firstMatch
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+            pause(0.5)
+        }
         let title = node.exists ? node.label.components(separatedBy: ",").first ?? "" : ""
         let opened = { !node.exists || (!title.isEmpty && self.app.navigationBars[title].exists) }
         for attempt in 0..<3 {
