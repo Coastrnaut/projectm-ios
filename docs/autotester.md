@@ -950,6 +950,14 @@ xcrun devicectl device install app --device <id> Build/device-acceptance/Build/P
   10 s ease-in-and-out zoom, and the 4-8 s readings were flat because the zoom had already ended. The test now sets a
   30 s duration after switching it on (a new movement restarts from its start framing) and waits past the duration
   it actually set. Time any movement from the edit that starts it.
+- **A difference from the first picture does not give a direction on a repeating pattern (QA-011 MED-007-T16, D3,
+  2026-12-04).** The seeded Ken Burns photo is a checkerboard. While it zoomed, its change from the "0 s" picture
+  went 0.073, 0.121, 0.131, 0.0995 as squares came back into line, and the screenshots plainly kept zooming in. The test
+  now reads the direction from the checker edges across the photo: the median, over sampled rows, of brightness steps
+  per row. A zoom in shows fewer, larger squares (D3 14, 14, 14, 13, 12; D1 10, 10, 9, 8, 8). Use the median: one row
+  that runs along a square boundary sees blended colour and almost no edges. Check a new pixel measure offline on
+  the exported screenshots of both devices before rebuilding (`xcresulttool export attachments`, a small CoreGraphics
+  script).
 - **iOS 27's bottom search bar covers the last rows (QA-011 PRE-014-T25, D1, 2026-12-03).** The preset browser's
   bottom search bar and its scroll-edge area cover the last 126 pt of an iPhone screen. "My Presets" (y 740-792)
   counted as listed and hittable, yet three taps at its centre never opened it. `openNode` now drags the list until

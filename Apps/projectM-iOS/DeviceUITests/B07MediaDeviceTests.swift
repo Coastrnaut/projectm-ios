@@ -797,6 +797,12 @@ final class B07MediaDeviceTests: B07Case {
     /// (D1 [0.180, 0.140, 0.143, 0.143]). The test now sets a duration of about 30 s after switching it on (a new
     /// movement restarts from its start framing, ImageLayerSource), takes the 2-8 s pictures early in that movement and
     /// waits past the duration actually set before checking the hold.
+    ///
+    /// QA-011 r31 (D3 2026-12-04), a test bug: the seeded photo is a checkerboard, so the change from the first
+    /// picture is not monotonic while it zooms: squares come back into line with the start framing (D3
+    /// [0.073, 0.121, 0.131, 0.0995], the screenshots plainly still zooming in). The direction is now read from the
+    /// checker edges across the photo (`checkerEdges`, the median row): a zoom in shows fewer, larger squares, so the count
+    /// never rises and ends below the start.
     func testMED007KenBurns() {
         let task = "MED-007-T16"
         let quiet: [String: Any] = ["settings.performanceOverlay": false]
@@ -818,21 +824,26 @@ final class B07MediaDeviceTests: B07Case {
         closeSettingsPanel()
         hideControlsForShot()
         let first = screen(task, "zoom 0 s").1
-        var fromStart: [Double] = []
+        var fromStart: [Double] = [], edges = [checkerEdges(first)]
         for k in 1...4 {
             pause(2)
-            fromStart.append(stillChange(first, screen(task, "zoom \(2 * k) s").1))
+            let shot = screen(task, "zoom \(2 * k) s").1
+            fromStart.append(stillChange(first, shot))
+            edges.append(checkerEdges(shot))
         }
         pause(max(0, max(seconds, 20) + 2 - Date().timeIntervalSince(restarted)))   // past the movement's end
         let held1 = screen(task, "held a").1
         pause(2)
         let held2 = screen(task, "held b").1
         let hold = stillChange(held1, held2)
-        report(task, "zoom in", ["d2": fromStart[0], "d4": fromStart[1], "d6": fromStart[2], "d8": fromStart[3], "hold": hold])
-        XCTAssertGreaterThan(fromStart[0], 0.002, "\(task): the photo moves")
-        for (a, b) in zip(fromStart, fromStart.dropFirst()) {
-            XCTAssertGreaterThanOrEqual(b, a * 0.9, "\(task): the zoom keeps going one way: \(fromStart)")
+        report(task, "zoom in", ["d2": fromStart[0], "d4": fromStart[1], "d6": fromStart[2], "d8": fromStart[3], "hold": hold,
+                                 "e0": Double(edges[0]), "e2": Double(edges[1]), "e4": Double(edges[2]), "e6": Double(edges[3]),
+                                 "e8": Double(edges[4])])
+        XCTAssertTrue(fromStart.allSatisfy { $0 > 0.002 }, "\(task): the photo moves: \(fromStart)")
+        for (a, b) in zip(edges, edges.dropFirst()) {
+            XCTAssertLessThanOrEqual(b, a + 1, "\(task): the zoom keeps going in (checker edges never rise): \(edges)")
         }
+        XCTAssertLessThan(edges.last ?? 0, edges[0], "\(task): zoomed in: fewer, larger squares after 8 s: \(edges)")
         XCTAssertLessThan(hold, 0.002, "\(task): it holds after 10 s")
 
         relaunch(["-uitestReduceMotion", "YES", "-uitestSettingsSection", "kenBurns"])
@@ -1114,5 +1125,30 @@ final class B07MediaDeviceTests: B07Case {
         XCTAssertTrue(wait(20) { self.text("logoProbe").hasSuffix("logo=yes") }, "\(task): Photos logo stored: \(text("logoProbe"))")
         closeSettingsPanel()
         logoInCorners(task, "Photos", ["Top left"])
+    }
+
+    /// Checker edges across the photo: for each sampled row from 62 to 86 % down (clear of the centred spectrum and the
+    /// status pill; portrait), neighbouring samples whose brightness differs by more than 0.06, a run of such pairs
+    /// counted once; the median row's count. Rows along a boundary between squares see blended colours and few edges, so
+    /// one row is noise (22, 32, 31, 25, 1 on D3 r31) and the median is not (14, 14, 14, 13, 12; D1 r30 10, 10, 9, 8,
+    /// 8). A zoom in on the seeded checkerboard ("pattern") shows fewer, larger squares, so the count falls.
+    private func checkerEdges(_ pixels: [UInt8]) -> Int {
+        let (w, h) = lastSize
+        guard w > 2, h > 2, pixels.count >= w * h * 4 else { return 0 }
+        var counts: [Int] = []
+        for y in Int(0.62 * Double(h))...Int(0.86 * Double(h)) {
+            func luma(_ x: Int) -> Double {
+                let i = (y * w + x) * 4
+                return (Double(pixels[i]) + Double(pixels[i + 1]) + Double(pixels[i + 2])) / (3 * 255)
+            }
+            var count = 0, inEdge = false
+            for x in Int(0.02 * Double(w))..<Int(0.98 * Double(w)) - 1 {
+                let edge = abs(luma(x + 1) - luma(x)) > 0.06
+                if edge && !inEdge { count += 1 }
+                inEdge = edge
+            }
+            counts.append(count)
+        }
+        return counts.sorted()[counts.count / 2]
     }
 }
