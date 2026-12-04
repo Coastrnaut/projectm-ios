@@ -1387,6 +1387,10 @@ xcrun devicectl device install app --device <id> Build/device-acceptance/Build/P
   minutes until the runner's watchdog stopped it, and D1's queue had ended 15 minutes before the owner noticed the
   app's last screen. `scripts/device_watch.py --devices D1,D3` runs beside the device runs and exits the moment a
   device's log is silent for 5 minutes (`SILENT`) or a device has no `xcodebuild test` (`IDLE`).
+  - *Watch the log the run actually writes* (D3, 2026-12-04). `mac_device_driver.py prompt-flow` logs into its own
+    folder (`.autonomous/logs/prompt-flow-D3-<time>/xcodebuild.log`); the caller's redirect file stays empty until the
+    driver exits, so the watcher reported D3 `SILENT` while prompt-flow was passing its fifth test. The watcher now
+    also reads `*/xcodebuild.log` in folders that name the device.
 
 - **D1 rerun 6 and r9, D3 r9 (2026-11-23): eight failures, five causes, none in the app.**
   - *A query fixed before scrolling never sees a lazy row.* `tapSettingsRow` resolved the row once; off screen it does

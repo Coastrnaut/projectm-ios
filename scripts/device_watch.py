@@ -46,7 +46,11 @@ def running(device: str, ps: str) -> bool:
 
 def newest_log(device: str) -> Path | None:
     # Any log naming the device: runner logs end "-d1.log", matrix logs are named freely ("matrix-d1b.log").
-    logs = [p for p in LOGS.glob("*.log") if re.search(rf"(^|[-_.]){device.lower()}[a-z0-9]*([-_.]|$)", p.stem)]
+    pattern = rf"(^|[-_.]){device.lower()}[a-z0-9]*([-_.]|$)"
+    logs = [p for p in LOGS.glob("*.log") if re.search(pattern, p.stem)]
+    # mac_device_driver.py runs (prompt-flow) log into their own folder ("prompt-flow-D3-<time>/xcodebuild.log") while
+    # the caller's redirect file stays empty until the driver exits: a false "silent" alert on D3 2026-12-04.
+    logs += [p for p in LOGS.glob("*/xcodebuild.log") if re.search(pattern, p.parent.name.lower())]
     return max(logs, key=lambda p: p.stat().st_mtime) if logs else None
 
 
